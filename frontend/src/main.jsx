@@ -2,8 +2,11 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 
+// Backend URL: set VITE_API_URL on Vercel. Empty in local dev (Vite proxy is used).
+const API = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
 const api = async (path, options) => {
-  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
+  const res = await fetch(API + path, { headers: { "Content-Type": "application/json" }, ...options });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail || "Request failed");
   return data;
@@ -24,8 +27,21 @@ function App() {
   const endRef = useRef(null);
 
   useEffect(() => {
-    api("/health").then(() => setOnline(true)).catch(() => setOnline(false));
-    api("/api/v1/questions").then(setQuestions).catch(() => setError("Cannot reach the server. Start the backend first."));
+    // Render free servers sleep when idle, so retry for about a minute while it wakes up.
+    let cancelled = false;
+    const connect = async (tries) => {
+      try {
+        await api("/health");
+        const qs = await api("/api/v1/questions");
+        if (!cancelled) { setOnline(true); setQuestions(qs); setError(""); }
+      } catch {
+        if (cancelled) return;
+        if (tries > 0) setTimeout(() => connect(tries - 1), 4000);
+        else { setOnline(false); setError("Cannot reach the server. Please refresh and try again."); }
+      }
+    };
+    connect(15);
+    return () => { cancelled = true; };
   }, []);
   useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), [chat]);
 
@@ -68,7 +84,7 @@ function App() {
     <div className="app">
       <header>
         <h1>LASU Malaria &amp; Febrile Disease Screening</h1>
-        <span className={"dot " + (online ? "ok" : "bad")}>{online ? "Server connected" : "Server offline"}</span>
+        <span className={"dot " + (online ? "ok" : online === false ? "bad" : "wait")}>{online ? "Server connected" : online === false ? "Server offline" : "Connecting (server may take up to a minute to wake)..."}</span>
       </header>
 
       {stage === "disclaimer" && (

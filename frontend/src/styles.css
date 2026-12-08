@@ -18,3 +18,4 @@ button.alt { background: #5d6b64; } button:disabled { opacity: .5; cursor: not-a
 .result.urgent { border-left: 6px solid #d32f2f; } .result.high { border-left: 6px solid #f57c00; }
 .result.moderate { border-left: 6px solid #fbc02d; } .result.low { border-left: 6px solid #1a9e55; }
 .error { background: #fdecea; color: #a12622; padding: 10px; border-radius: 8px; margin-top: 12px; }
+.wait::before { color: #f5a623; }
